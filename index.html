@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital PCR Diary</title>
+
+<!-- jsPDF + AutoTable -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+body{
+    margin:0;
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    background:#f4f8f9;
+    color:#333;
+}
+
+header{
+    background:#0b6e6e;
+    color:white;
+    padding:15px 20px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+header h1{
+    margin:0;
+    font-size:20px;
+}
+
+nav button{
+    background:white;
+    border:none;
+    padding:8px 14px;
+    margin-left:8px;
+    border-radius:6px;
+    cursor:pointer;
+    font-weight:600;
+}
+
+.container{
+    padding:20px;
+    max-width:1100px;
+    margin:auto;
+}
+
+.card{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    margin-bottom:20px;
+    box-shadow:0 4px 10px rgba(0,0,0,0.05);
+}
+
+.card h2{
+    margin-top:0;
+    color:#0b6e6e;
+}
+
+input, select, textarea{
+    width:100%;
+    padding:8px;
+    margin-top:5px;
+    margin-bottom:15px;
+    border:1px solid #ccc;
+    border-radius:6px;
+}
+
+textarea{
+    resize:vertical;
+}
+
+button.primary{
+    background:#0b6e6e;
+    color:white;
+    border:none;
+    padding:10px 16px;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+button.secondary{
+    background:#e0f2f1;
+    border:none;
+    padding:10px 16px;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th, td{
+    padding:10px;
+    border-bottom:1px solid #ddd;
+    text-align:left;
+}
+
+th{
+    background:#e0f2f1;
+}
+
+img.preview{
+    max-width:300px;
+    margin-top:10px;
+    border-radius:8px;
+}
+
+.hidden{
+    display:none;
+}
+
+.app-footer{
+    text-align:center;
+    padding:15px;
+    background:#e0f2f1;
+    color:#0b6e6e;
+    font-style:italic;
+    font-weight:500;
+    margin-top:30px;
+}
+
+</style>
+</head>
+<body>
+
+<header>
+<h1>Digital PCR Diary</h1>
+<nav>
+<button id="navEntry">New Entry</button>
+<button id="navList">View Reactions</button>
+</nav>
+</header>
+
+<div class="container">
+
+<!-- PAGE 1 -->
+<div id="pageEntry">
+
+<form id="reactionForm">
+
+<div class="card">
+<h2>Research Information</h2>
+<input type="text" id="researcherName" placeholder="Researcher Name *">
+<input type="text" id="projectName" placeholder="Project Name *">
+<input type="text" id="crop" placeholder="Crop">
+<input type="number" id="numberOfGenotypes" placeholder="Number of Genotypes">
+</div>
+
+<div class="card">
+<h2>Marker Information</h2>
+<select id="markerTypeUsed">
+<option value="">Select Marker Type</option>
+<option>SSR</option>
+<option>SNP</option>
+<option>InDel</option>
+<option>CAPS</option>
+</select>
+<input type="text" id="markerName" placeholder="Marker Name *">
+<select id="markerPolymorphismType">
+<option>Polymorphic</option>
+<option>Monomorphic</option>
+</select>
+</div>
+
+<div class="card">
+<h2>PCR Conditions</h2>
+<input type="number" id="annealingTemperature" placeholder="Annealing Temperature (°C) *">
+<input type="number" id="pcrCycles" placeholder="PCR Cycles">
+<input type="number" id="agarosePercentage" placeholder="Agarose Percentage (%)">
+<input type="text" id="ladderUsed" placeholder="Ladder Used">
+</div>
+
+<div class="card">
+<h2>Results</h2>
+<select id="gelQuality">
+<option>Very Clear</option>
+<option>Slightly Smeared</option>
+<option>Smeared</option>
+</select>
+<input type="number" id="numberOfAlleles" placeholder="Number of Alleles Observed">
+<input type="number" id="expectedAmpliconSize" placeholder="Expected Amplicon Size (bp)">
+<textarea id="missingBands" placeholder="Genotypes with Missing Bands"></textarea>
+</div>
+
+<div class="card">
+<h2>Genetic Information</h2>
+<input type="text" id="targetGene" placeholder="Target Gene">
+<input type="text" id="chromosome" placeholder="Chromosome / Linkage Group">
+</div>
+
+<div class="card">
+<h2>Additional Notes</h2>
+<textarea id="remarks" placeholder="Additional Remarks"></textarea>
+</div>
+
+<div class="card">
+<h2>Gel Image</h2>
+<input type="file" id="gelImageInput" accept="image/png, image/jpeg">
+<img id="imagePreview" class="preview hidden">
+</div>
+
+<button type="button" class="primary" id="saveBtn">Save Reaction</button>
+<button type="button" class="secondary" id="newEntryBtn">New Entry</button>
+
+</form>
+</div>
+
+<!-- PAGE 2 -->
+<div id="pageList" class="hidden">
+<div class="card">
+<h2>Saved Reactions</h2>
+<button class="primary" id="downloadAllBtn">Download All</button>
+<button class="secondary" id="clearAllBtn">Clear All</button>
+<table id="reactionTable">
+<thead>
+<tr>
+<th>Date</th>
+<th>Project</th>
+<th>Marker</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+</div>
+
+</div>
+
+<footer class="app-footer">
+Persistence is the strongest reagent in the lab.
+</footer>
+
+<script>
+(function(){
+
+const STORAGE_KEY = "digitalPCRDiary";
+
+const UI = {
+    pageEntry: document.getElementById("pageEntry"),
+    pageList: document.getElementById("pageList"),
+    navEntry: document.getElementById("navEntry"),
+    navList: document.getElementById("navList"),
+    saveBtn: document.getElementById("saveBtn"),
+    newEntryBtn: document.getElementById("newEntryBtn"),
+    tableBody: document.querySelector("#reactionTable tbody"),
+    imageInput: document.getElementById("gelImageInput"),
+    imagePreview: document.getElementById("imagePreview"),
+    downloadAllBtn: document.getElementById("downloadAllBtn"),
+    clearAllBtn: document.getElementById("clearAllBtn")
+};
+
+function getStorage(){
+    const data = localStorage.getItem(STORAGE_KEY);
+    return data ? JSON.parse(data) : [];
+}
+
+function setStorage(data){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function generateId(){
+    return Date.now().toString() + Math.random().toString(36).substr(2,5);
+}
+
+function compressImage(file){
+    return new Promise(resolve=>{
+        const reader = new FileReader();
+        reader.onload = function(e){
+            const img = new Image();
+            img.onload = function(){
+                const canvas = document.createElement("canvas");
+                const maxWidth = 800;
+                const scale = maxWidth / img.width;
+                canvas.width = maxWidth;
+                canvas.height = img.height * scale;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img,0,0,canvas.width,canvas.height);
+                resolve(canvas.toDataURL("image/jpeg",0.7));
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function validate(){
+    const researcher = document.getElementById("researcherName").value.trim();
+    const project = document.getElementById("projectName").value.trim();
+    const marker = document.getElementById("markerName").value.trim();
+    const anneal = document.getElementById("annealingTemperature").value.trim();
+    return researcher && project && marker && anneal;
+}
+
+async function saveReaction(){
+    if(!validate()){
+        alert("Please fill all required fields.");
+        return;
+    }
+
+    const imageFile = UI.imageInput.files[0];
+    let imageData = null;
+    if(imageFile){
+        imageData = await compressImage(imageFile);
+    }
+
+    const reaction = {
+        id: generateId(),
+        researcherName: document.getElementById("researcherName").value.trim(),
+        projectName: document.getElementById("projectName").value.trim(),
+        crop: document.getElementById("crop").value,
+        numberOfGenotypes: document.getElementById("numberOfGenotypes").value,
+        markerTypeUsed: document.getElementById("markerTypeUsed").value,
+        markerName: document.getElementById("markerName").value.trim(),
+        annealingTemperature: document.getElementById("annealingTemperature").value,
+        agarosePercentage: document.getElementById("agarosePercentage").value,
+        markerPolymorphismType: document.getElementById("markerPolymorphismType").value,
+        gelQuality: document.getElementById("gelQuality").value,
+        ladderUsed: document.getElementById("ladderUsed").value,
+        numberOfAlleles: document.getElementById("numberOfAlleles").value,
+        expectedAmpliconSize: document.getElementById("expectedAmpliconSize").value,
+        missingBands: document.getElementById("missingBands").value,
+        targetGene: document.getElementById("targetGene").value,
+        chromosome: document.getElementById("chromosome").value,
+        pcrCycles: document.getElementById("pcrCycles").value,
+        remarks: document.getElementById("remarks").value,
+        gelImage: imageData,
+        timestamp: new Date().toISOString()
+    };
+
+    const data = getStorage();
+    data.unshift(reaction);
+    setStorage(data);
+
+    alert("Reaction saved successfully.");
+    renderTable();
+}
+
+function renderTable(){
+    const data = getStorage();
+    UI.tableBody.innerHTML = "";
+    data.forEach(item=>{
+        const row = document.createElement("tr");
+        row.innerHTML = `
+        <td>${new Date(item.timestamp).toLocaleString()}</td>
+        <td>${item.projectName}</td>
+        <td>${item.markerName}</td>
+        <td>
+        <button data-id="${item.id}" class="viewBtn">View</button>
+        <button data-id="${item.id}" class="deleteBtn">Delete</button>
+        </td>
+        `;
+        UI.tableBody.appendChild(row);
+    });
+}
+
+function deleteReaction(id){
+    if(!confirm("Delete this reaction?")) return;
+    const data = getStorage().filter(r=>r.id!==id);
+    setStorage(data);
+    renderTable();
+}
+
+function clearAll(){
+    if(!confirm("Clear all reactions?")) return;
+    localStorage.removeItem(STORAGE_KEY);
+    renderTable();
+}
+
+UI.navEntry.addEventListener("click",()=>{
+    UI.pageEntry.classList.remove("hidden");
+    UI.pageList.classList.add("hidden");
+});
+
+UI.navList.addEventListener("click",()=>{
+    UI.pageEntry.classList.add("hidden");
+    UI.pageList.classList.remove("hidden");
+    renderTable();
+});
+
+UI.saveBtn.addEventListener("click", saveReaction);
+
+UI.newEntryBtn.addEventListener("click", ()=>{
+    document.getElementById("reactionForm").reset();
+    UI.imagePreview.classList.add("hidden");
+});
+
+UI.imageInput.addEventListener("change", async function(){
+    const file = this.files[0];
+    if(!file) return;
+    const compressed = await compressImage(file);
+    UI.imagePreview.src = compressed;
+    UI.imagePreview.classList.remove("hidden");
+});
+
+UI.tableBody.addEventListener("click", function(e){
+    const id = e.target.getAttribute("data-id");
+    if(e.target.classList.contains("deleteBtn")){
+        deleteReaction(id);
+    }
+});
+
+UI.clearAllBtn.addEventListener("click", clearAll);
+
+/* ============================
+   VIEW + PDF MODULE
+============================ */
+
+function createSectionTable(doc, title, bodyData, startY){
+    doc.setFontSize(13);
+    doc.setTextColor(11,110,110);
+    doc.text(title, 14, startY);
+    doc.setTextColor(0,0,0);
+
+    return doc.autoTable({
+        startY: startY + 4,
+        theme: 'grid',
+        styles: { fontSize: 10 },
+        head: [['Field','Value']],
+        body: bodyData,
+        margin: { left:14, right:14 }
+    });
+}
+
+function generateSinglePDF(reaction){
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    doc.setFontSize(16);
+    doc.setTextColor(11,110,110);
+    doc.text("Digital PCR Diary Report", 14, 18);
+
+    doc.setFontSize(12);
+    doc.setTextColor(0,0,0);
+    doc.text(`Project: ${reaction.projectName}`, 14, 28);
+    doc.text(`Marker: ${reaction.markerName}`, 14, 34);
+    doc.text(`Date: ${new Date(reaction.timestamp).toLocaleString()}`, 14, 40);
+
+    let y = 48;
+
+    let section = createSectionTable(doc,"Research Info",[
+        ["Researcher", reaction.researcherName],
+        ["Crop", reaction.crop],
+        ["Genotypes", reaction.numberOfGenotypes]
+    ], y);
+    y = section.lastAutoTable.finalY + 8;
+
+    section = createSectionTable(doc,"Marker Info",[
+        ["Marker Type", reaction.markerTypeUsed],
+        ["Marker Name", reaction.markerName],
+        ["Polymorphism", reaction.markerPolymorphismType]
+    ], y);
+    y = section.lastAutoTable.finalY + 8;
+
+    section = createSectionTable(doc,"PCR Conditions",[
+        ["Annealing Temp (°C)", reaction.annealingTemperature],
+        ["PCR Cycles", reaction.pcrCycles],
+        ["Agarose (%)", reaction.agarosePercentage],
+        ["Ladder Used", reaction.ladderUsed]
+    ], y);
+    y = section.lastAutoTable.finalY + 8;
+
+    section = createSectionTable(doc,"Results",[
+        ["Gel Quality", reaction.gelQuality],
+        ["Alleles", reaction.numberOfAlleles],
+        ["Expected Size (bp)", reaction.expectedAmpliconSize],
+        ["Missing Bands", reaction.missingBands]
+    ], y);
+    y = section.lastAutoTable.finalY + 8;
+
+    section = createSectionTable(doc,"Genetic Info",[
+        ["Target Gene", reaction.targetGene],
+        ["Chromosome", reaction.chromosome],
+        ["Remarks", reaction.remarks]
+    ], y);
+    y = section.lastAutoTable.finalY + 10;
+
+    if(reaction.gelImage){
+
+    const pageHeight = doc.internal.pageSize.height;
+    const imageHeight = 50;
+    const imageWidth = 80;
+
+    if(y + imageHeight + 10 > pageHeight){
+        doc.addPage();
+        y = 20;
+    }
+
+    doc.setTextColor(11,110,110);
+    doc.text("Gel Image",14,y);
+    doc.setTextColor(0,0,0);
+
+    doc.addImage(reaction.gelImage,"JPEG",14,y+6,imageWidth,imageHeight);
+}
+
+
+    doc.save(`${reaction.projectName}_${reaction.markerName}.pdf`);
+}
+
+function generateAllPDF(){
+
+    const data = getStorage();
+    if(data.length === 0){
+        alert("No reactions available.");
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    data.forEach((reaction,index)=>{
+
+        if(index !== 0) doc.addPage();
+
+        doc.setFontSize(15);
+        doc.setTextColor(11,110,110);
+        doc.text("Digital PCR Diary Report", 14, 18);
+
+        doc.setFontSize(11);
+        doc.setTextColor(0,0,0);
+        doc.text(`Project: ${reaction.projectName}`, 14, 26);
+        doc.text(`Marker: ${reaction.markerName}`, 14, 32);
+        doc.text(`Date: ${new Date(reaction.timestamp).toLocaleString()}`, 14, 38);
+
+        doc.autoTable({
+            startY: 44,
+            theme:'grid',
+            styles:{ fontSize:9 },
+            head:[['Field','Value']],
+            body:[
+                ["Researcher", reaction.researcherName],
+                ["Crop", reaction.crop],
+                ["Genotypes", reaction.numberOfGenotypes],
+                ["Marker Type", reaction.markerTypeUsed],
+                ["Polymorphism", reaction.markerPolymorphismType],
+                ["Annealing Temp (°C)", reaction.annealingTemperature],
+                ["PCR Cycles", reaction.pcrCycles],
+                ["Agarose (%)", reaction.agarosePercentage],
+                ["Ladder Used", reaction.ladderUsed],
+                ["Gel Quality", reaction.gelQuality],
+                ["Alleles", reaction.numberOfAlleles],
+                ["Expected Size (bp)", reaction.expectedAmpliconSize],
+                ["Missing Bands", reaction.missingBands],
+                ["Target Gene", reaction.targetGene],
+                ["Chromosome", reaction.chromosome],
+                ["Remarks", reaction.remarks]
+            ]
+        });
+
+        if(reaction.gelImage){
+            doc.addImage(reaction.gelImage,"JPEG",14,doc.lastAutoTable.finalY+6,70,45);
+        }
+    });
+
+    doc.save("All_Digital_PCR_Reactions.pdf");
+}
+
+/* ============================
+   VIEW MODAL
+============================ */
+
+function showViewModal(reaction){
+
+    const modal = document.createElement("div");
+    modal.style.position="fixed";
+    modal.style.top="0";
+    modal.style.left="0";
+    modal.style.width="100%";
+    modal.style.height="100%";
+    modal.style.background="rgba(0,0,0,0.5)";
+    modal.style.display="flex";
+    modal.style.justifyContent="center";
+    modal.style.alignItems="center";
+    modal.style.zIndex="1000";
+
+    const content = document.createElement("div");
+    content.style.background="white";
+    content.style.padding="25px";
+    content.style.borderRadius="10px";
+    content.style.width="85%";
+    content.style.maxHeight="90%";
+    content.style.overflowY="auto";
+
+    content.innerHTML = `
+        <h2 style="color:#0b6e6e;">${reaction.projectName} - ${reaction.markerName}</h2>
+        <p><strong>Date:</strong> ${new Date(reaction.timestamp).toLocaleString()}</p>
+
+        <hr>
+
+        <h3 style="color:#0b6e6e;">Research Info</h3>
+        <p><strong>Researcher:</strong> ${reaction.researcherName}</p>
+        <p><strong>Crop:</strong> ${reaction.crop}</p>
+        <p><strong>Genotypes:</strong> ${reaction.numberOfGenotypes}</p>
+
+        <h3 style="color:#0b6e6e;">Marker Info</h3>
+        <p><strong>Marker Type:</strong> ${reaction.markerTypeUsed}</p>
+        <p><strong>Polymorphism:</strong> ${reaction.markerPolymorphismType}</p>
+
+        <h3 style="color:#0b6e6e;">PCR Conditions</h3>
+        <p><strong>Annealing Temp:</strong> ${reaction.annealingTemperature} °C</p>
+        <p><strong>PCR Cycles:</strong> ${reaction.pcrCycles}</p>
+        <p><strong>Agarose %:</strong> ${reaction.agarosePercentage}</p>
+        <p><strong>Ladder:</strong> ${reaction.ladderUsed}</p>
+
+        <h3 style="color:#0b6e6e;">Results</h3>
+        <p><strong>Gel Quality:</strong> ${reaction.gelQuality}</p>
+        <p><strong>Alleles:</strong> ${reaction.numberOfAlleles}</p>
+        <p><strong>Expected Size:</strong> ${reaction.expectedAmpliconSize} bp</p>
+        <p><strong>Missing Bands:</strong> ${reaction.missingBands}</p>
+
+        <h3 style="color:#0b6e6e;">Genetic Info</h3>
+        <p><strong>Target Gene:</strong> ${reaction.targetGene}</p>
+        <p><strong>Chromosome:</strong> ${reaction.chromosome}</p>
+
+        <h3 style="color:#0b6e6e;">Remarks</h3>
+        <p>${reaction.remarks}</p>
+
+        ${reaction.gelImage ? `<h3 style="color:#0b6e6e;">Gel Image</h3>
+        <img src="${reaction.gelImage}" style="max-width:450px;margin-top:10px;">` : ""}
+
+        <br><br>
+        <button id="closeModal">Close</button>
+        <button id="pdfSingle">Download PDF</button>
+    `;
+
+    modal.appendChild(content);
+    document.body.appendChild(modal);
+
+    document.getElementById("closeModal").addEventListener("click",()=>{
+        document.body.removeChild(modal);
+    });
+
+    document.getElementById("pdfSingle").addEventListener("click",()=>{
+        generateSinglePDF(reaction);
+    });
+}
+
+
+/* ============================
+   EVENT INTEGRATION
+============================ */
+
+UI.tableBody.addEventListener("click", function(e){
+
+    const id = e.target.getAttribute("data-id");
+    if(!id) return;
+
+    const data = getStorage();
+    const reaction = data.find(r=>r.id===id);
+
+    if(e.target.classList.contains("viewBtn")){
+        showViewModal(reaction);
+    }
+
+    if(e.target.classList.contains("deleteBtn")){
+        deleteReaction(id);
+    }
+});
+
+UI.downloadAllBtn.addEventListener("click", generateAllPDF);
+
+})();
+</script>
+
+</body>
+</html>
